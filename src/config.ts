@@ -5,6 +5,9 @@
 
 import { Schema } from "@chatluna/schema";
 
+/** The longest `randomDedupeWindowHours` a conversation may set; older picks are dropped from memory. */
+export const RANDOM_DEDUPE_MAX_WINDOW_HOURS = 720;
+
 export type EmptyTextAutoFillSource = "template-default" | "user-nickname";
 
 export interface EmptyTextAutoFillRule {
@@ -322,7 +325,7 @@ function routeGroups(d: RouteSettings) {
         .description("`meme.random`在时间窗口内不重复选取模板"),
       randomDedupeWindowHours: Schema.number()
         .min(1)
-        .max(720)
+        .max(RANDOM_DEDUPE_MAX_WINDOW_HOURS)
         .step(1)
         .default(d.randomDedupeWindowHours)
         .description("`meme.random`去重时间窗口（小时）"),

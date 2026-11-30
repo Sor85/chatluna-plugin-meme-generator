@@ -36,9 +36,9 @@ describe('v2 真实平台命令桥', () => {
     expect(app.backend.generated).toHaveLength(1)
   })
 
-  it('随机调用跨会话排队去重，成功后才记录', async () => {
+  it('同一会话的随机调用排队去重，成功后才记录', async () => {
     const app = await setup({ enableRandomDedupeWithinHours: true })
-    const output = await Promise.all([app.execute('meme.random', 'one'), app.execute('meme.random', 'two')])
+    const output = await Promise.all([app.execute('meme.random', 'one'), app.execute('meme.random', 'one')])
     expect(output.every((text) => text.includes('key：') && text.includes('<img'))).toBe(true)
     expect(new Set(app.backend.generated.map((item) => item.key)).size).toBe(2)
     await app.execute('meme.random')

@@ -3,7 +3,7 @@ import { routeIdOf } from '@chatluna/satori'
 import { host } from './helpers/host'
 
 const cleanup: (() => Promise<void>)[] = []
-afterEach(async () => { for (const close of cleanup.splice(0)) await close() })
+afterEach(async () => { vi.restoreAllMocks(); for (const close of cleanup.splice(0)) await close() })
 
 function rule(id: string, guild: string | undefined, values: Record<string, unknown>, field = 'guild') {
   return {
@@ -102,6 +102,32 @@ describe('对话设置按会话覆盖', () => {
     expect(prompt({ isDirect: false, guildId: 'other', channelId: 'other' })).toBe('')
     await vi.waitFor(() => expect(prompt({ isDirect: true, userId: 'alice' })).toContain('- world (世界)'))
     expect(prompt({ isDirect: true })).toBe('')
+  })
+
+  it('随机去重按会话隔离，慢会话不阻塞其他会话', async () => {
+    const app = await setup({ enableRandomDedupeWithinHours: true }, [
+      rule('fast', 'fast', { excludedMemeKeys: ['hello'] }),
+      rule('slow', 'slow', { excludedMemeKeys: ['world'] })
+    ])
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const keysOf = async (guild: string) => {
+      const from = app.backend.generated.length
+      await app.execute('meme.random', guild)
+      await app.execute('meme.random', guild)
+      return app.backend.generated.slice(from).map((item) => item.key).sort()
+    }
+    // A shared history would leave the second conversation only the rotation fallback, which repeats the first pick.
+    expect(await keysOf('one')).toEqual(['hello', 'world'])
+    expect(await keysOf('two')).toEqual(['hello', 'world'])
+
+    const barrier = app.backend.blockGeneration('hello')
+    const slow = app.execute('meme.random', 'slow')
+    try {
+      await barrier.started
+      expect(await app.execute('meme.random', 'fast')).toContain('<img')
+      expect(app.backend.generated.at(-1)?.key).toBe('world')
+    } finally { barrier.release() }
+    expect(await slow).toContain('<img')
   })
 
   it('错误静默与类别排除按群读取', async () => {

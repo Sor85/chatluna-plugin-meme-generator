@@ -6,7 +6,7 @@
 import type { Context } from "cordis";
 import { h, type Session } from "@satorijs/core";
 import type {} from "koishi";
-import type { Config } from "../../config";
+import { RANDOM_DEDUPE_MAX_WINDOW_HOURS, type Config } from "../../config";
 import { applyAutoFillPolicy } from "../../domain/policy";
 import { MemeBackendClient } from "../../backend";
 import { parseCommandInput } from "../parse";
@@ -31,6 +31,7 @@ import {
 } from "./generate";
 import { mapRuntimeErrorMessage, replyOrSilent } from "./errors";
 import { resolveFirstDirectAlias } from "./direct-alias-runtime";
+import { memeConversationKey } from "../../action-queue";
 
 interface InstallRandomRuntimeOptions {
   ctx: Context;
@@ -59,23 +60,37 @@ export function installRandomRuntime(
     handleRuntimeError,
   } = options;
 
-  let randomSelectionHistory = new Map<string, number>();
-  let randomSelectionQueue: Promise<void> = Promise.resolve();
+  // Each conversation keeps its own history and lock, so its window and switch never touch another's picks.
+  const randomSelectionHistories = new Map<string, Map<string, number>>();
+  const randomSelectionQueues = new Map<string, Promise<void>>();
 
   const withRandomSelectionLock = async <T>(
+    conversation: string,
     task: () => Promise<T>,
   ): Promise<T> => {
-    const previous = randomSelectionQueue;
+    const previous = randomSelectionQueues.get(conversation) ?? Promise.resolve();
     let releaseLock: (() => void) | undefined;
-    randomSelectionQueue = new Promise<void>((resolve) => {
+    const current = new Promise<void>((resolve) => {
       releaseLock = resolve;
     });
+    randomSelectionQueues.set(conversation, current);
 
     await previous;
     try {
       return await task();
     } finally {
       releaseLock?.();
+      if (randomSelectionQueues.get(conversation) === current)
+        randomSelectionQueues.delete(conversation);
+    }
+  };
+
+  /** Drops conversations whose newest pick is past the longest allowed window; no setting can still read them. */
+  const sweepRandomSelectionHistories = (nowMs: number) => {
+    const maxWindowMs = RANDOM_DEDUPE_MAX_WINDOW_HOURS * 60 * 60 * 1000;
+    for (const [conversation, history] of randomSelectionHistories) {
+      if ([...history.values()].every((timestamp) => nowMs - timestamp >= maxWindowMs))
+        randomSelectionHistories.delete(conversation);
     }
   };
 
@@ -84,6 +99,7 @@ export function installRandomRuntime(
     texts: string[],
   ): Promise<string | ReturnType<typeof h.image>> => {
     const config = settingsOf(session);
+    const conversation = randomConversationKey(session);
     try {
       await ensureCategoryExcludedMemeKeySet(config);
       const executeRandom = async () => {
@@ -193,18 +209,17 @@ export function installRandomRuntime(
 
         const dedupeResult = getRandomCandidatesWithDedupe(
           eligibleCandidates,
-          randomSelectionHistory,
+          randomSelectionHistories.get(conversation) ?? new Map(),
           randomDedupeConfig,
         );
 
-        let historyForRecord = dedupeResult.history;
         let candidatesForPick = dedupeResult.candidates;
         if (
           randomDedupeConfig.enabled &&
           eligibleCandidates.length > 0 &&
           candidatesForPick.length === 0
         ) {
-          // 只让当前输入条件下的候选轮回，不能清空全局历史。
+          // 只让当前输入条件下的候选轮回，不能清空本会话历史。
           // 否则一个小候选子集耗尽时，会让其他模板提前失去时间窗口保护。
           candidatesForPick = eligibleCandidates;
         }
@@ -239,11 +254,17 @@ export function installRandomRuntime(
               randomCandidate.selectedTextSource,
             );
 
-            randomSelectionHistory = recordRandomSelection(
-              historyForRecord,
-              randomCandidate.key,
-              randomDedupeConfig,
-            );
+            if (randomDedupeConfig.enabled) {
+              sweepRandomSelectionHistories(Date.now());
+              randomSelectionHistories.set(
+                conversation,
+                recordRandomSelection(
+                  dedupeResult.history,
+                  randomCandidate.key,
+                  randomDedupeConfig,
+                ),
+              );
+            }
 
             if (config.enableRandomKeywordNotice) {
               const aliasText = randomCandidate.directAlias || "（无中文别名）";
@@ -302,7 +323,7 @@ export function installRandomRuntime(
         return await executeRandom();
       }
 
-      return await withRandomSelectionLock(executeRandom);
+      return await withRandomSelectionLock(conversation, executeRandom);
     } catch (error) {
       return handleRuntimeError(config, "meme.random", error);
     }
@@ -317,4 +338,13 @@ export function installRandomRuntime(
         return handleErrorReply(options.config, "meme.random", "当前上下文不可用。");
       return await runRandomMeme(session, texts);
     });
+}
+
+/** The platform conversation the random history belongs to; a session without a target shares its bot's history. */
+function randomConversationKey(session: Session): string {
+  try {
+    return memeConversationKey(session);
+  } catch {
+    return JSON.stringify([session.platform ?? "", session.selfId ?? "", "unknown"]);
+  }
 }
