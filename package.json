@@ -44,11 +44,11 @@
     "@chatluna/ui-client": "workspace:*",
     "@chatluna/ui-kit": "workspace:*",
     "@chatluna/ui-schema-form": "workspace:*",
-    "@chatluna/ui-schema-registry": "workspace:*",
     "@chatluna/ui-server": "workspace:*",
     "@chatluna/utils": "workspace:*",
     "@cordisjs/plugin-database": "4.2.0",
     "@cordisjs/plugin-http": "^1.5.2",
+    "@cordisjs/unyaml": "^3.0.0",
     "@satorijs/core": "~4.6.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -67,6 +67,6 @@
       "zh": "表情包生成、随机去重、头像与文字补全及原生 meme 动作",
       "en": "Meme generation, random selection, avatar/text completion and native meme actions"
     },
-    "service": { "required": ["koishi", "http", "takumi"], "optional": ["tools", "chat", "agents", "chatluna_storage", "chatluna_webui", "routing", "schemas"] }
+    "service": { "required": ["koishi", "http", "takumi"], "optional": ["tools", "chat", "agents", "chatluna_storage", "chatluna_webui", "routing"] }
   }
 }

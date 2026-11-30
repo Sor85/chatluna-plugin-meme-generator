@@ -1,10 +1,9 @@
 import type { Context } from 'cordis'
 import type { Session } from '@satorijs/core'
 import type { Schema } from '@chatluna/schema'
-import { routeIdOfSessionId } from '@chatluna/satori'
+import { routeIdOf } from '@chatluna/satori'
 import { assignDefined, isPlainObject } from '@chatluna/utils/object'
 import type { Resolution } from '@chatluna/routing'
-import type {} from '@chatluna/ui-schema-registry'
 import { type Config, type RouteSettings, pickRouteSettings, routeSchema } from './config'
 import { normalizeGroupId, normalizeMemeKey, resolveSessionGroupId } from './command/register/exclusion'
 
@@ -12,7 +11,6 @@ export const ROUTE_NAMESPACE = 'meme-generator'
 
 /** The PromptEnvironment fields that place a model prompt in a conversation. */
 export interface PromptScene {
-  readonly sessionId?: string
   readonly platform?: string
   readonly selfId?: string
   readonly isDirect?: boolean
@@ -40,15 +38,10 @@ export class MemeSettings {
 
   /** Shows the namespace under 对话设置 → 插件; the owner's disposal removes it. */
   register(ctx: Context) {
-    ctx.schemas.section({
-      surface: 'routing',
-      key: ROUTE_NAMESPACE,
-      id: ROUTE_NAMESPACE,
-      title: '表情包生成',
-      tab: 'rules.plugins',
-      schema: this.schema,
+    ctx.routing.define(ROUTE_NAMESPACE, {
+      schema: this.schema.label('表情包生成'),
       applies: 'live',
-      plugin: 'chatluna-plugin-meme-generator'
+      ui: { tab: 'rules.plugins' }
     })
   }
 
@@ -66,17 +59,21 @@ export class MemeSettings {
 
   /** The settings in effect for a model prompt's conversation. */
   at(scene: PromptScene): Config {
-    const routeId = scene.sessionId === undefined ? undefined : routeIdOfSessionId(scene.sessionId)
-    const input = assignDefined(
+    const identity = assignDefined(
       { platform: scene.platform ?? '', selfId: scene.selfId ?? '', isDirect: scene.isDirect ?? false },
-      { guildId: scene.guildId, channelId: scene.channelId, userId: scene.userId, routeId }
+      { guildId: scene.guildId, channelId: scene.channelId }
     )
+    // The same route `Session.routeId` derives; a direct chat's route needs its user, so skip it rather than guess.
+    const routeId =
+      identity.platform && identity.selfId && (!identity.isDirect || scene.userId)
+        ? routeIdOf({ ...identity, userId: scene.userId ?? '' })
+        : undefined
+    const input = assignDefined(identity, { userId: scene.userId, routeId })
     return this.resolve(this.ctx.get('routing')?.resolve(input), scene.isDirect ? '' : normalizeGroupId(scene.guildId))
   }
 
   private resolve(resolution: Resolution | undefined, groupId: string): Config {
-    // `get` throws while the namespace is unregistered (schemas not loaded yet, or registration pending); read `values`
-    // so that window falls back to the plugin config instead of failing.
+    // `get` throws while the namespace is unregistered; read `values` so that window falls back to the plugin config.
     const values = resolution?.values[ROUTE_NAMESPACE]
     const settings = this.schema.parse(structuredClone(isPlainObject(values) ? values : {}))
     // The old per-group list adds to the excluded templates until a rule sets that field for the conversation.

@@ -7,14 +7,13 @@ import Permissions from '@chatluna/permission'
 import Tools from '@chatluna/tool'
 import Takumi, { Config as TakumiConfig } from 'chatluna-plugin-takumi'
 import Routing from '@chatluna/routing'
-import SchemaRegistry from '@chatluna/ui-schema-registry'
 import type { ActionInput } from '@chatluna/chat'
 import { Config } from '../../src/config'
 import * as plugin from '../../src/index'
 import { backendFixture } from './backend'
 
-/** `rules` loads the real routing and settings registry services with those 对话设置 rules. */
-export async function host(overrides: Partial<Config> = {}, options: { rules?: unknown[]; schemas?: boolean } = {}) {
+/** `rules` loads the real routing service with those 对话设置 rules. */
+export async function host(overrides: Partial<Config> = {}, options: { rules?: unknown[] } = {}) {
   const backend = await backendFixture()
   const ctx = new Context()
   await ctx.plugin(Permissions, {})
@@ -23,10 +22,7 @@ export async function host(overrides: Partial<Config> = {}, options: { rules?: u
   await ctx.plugin(Http)
   await ctx.plugin(Tools, {})
   await ctx.plugin(Takumi, TakumiConfig.parse({}))
-  if (options.rules) {
-    if (options.schemas !== false) await ctx.plugin(SchemaRegistry)
-    await ctx.plugin(Routing, { rules: options.rules })
-  }
+  if (options.rules) await ctx.plugin(Routing, { rules: options.rules })
   const sent: string[] = []
   const bot = {
     ctx, platform: 'onebot', selfId: 'bot', user: { id: 'bot', name: '机器人' }, logger: ctx.logger,

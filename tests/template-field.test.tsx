@@ -38,6 +38,8 @@ vi.stubGlobal('IntersectionObserver', class {
   observe() { queueMicrotask(() => this.callback([{ isIntersecting: true }])) }
   disconnect() {}
 })
+// jsdom has no layout either; the host picker scrolls to the selected tile when it opens.
+Element.prototype.scrollIntoView ??= () => {}
 afterAll(() => vi.unstubAllGlobals())
 
 const key = 'promptMemeKeys'
@@ -90,9 +92,10 @@ async function open(index = 0) {
   if (!trigger) throw new Error('缺少选择按钮')
   await click(trigger)
 }
-function textButton(label: string) {
-  const element = [...document.querySelectorAll('button')].find((candidate) => candidate.textContent === label)
-  if (!element) throw new Error(`缺少按钮：${label}`)
+/** The picker's bulk actions are icon buttons named by aria-label. */
+function iconButton(label: string) {
+  const element = document.querySelector(`button[aria-label="${label}"]`)
+  if (!(element instanceof HTMLButtonElement)) throw new Error(`缺少按钮：${label}`)
   return element
 }
 
@@ -116,7 +119,7 @@ describe('模板选择器', () => {
     await mount({ [key]: ['hug'] })
     await open()
     expect(option('抱').getAttribute('aria-selected')).toBe('true')
-    expect([...document.querySelectorAll('button')].some((element) => element.textContent === '全选')).toBe(false)
+    expect(document.querySelector('button[aria-label="全选"]')).toBeNull()
   })
 
   it('已选但目录中不存在的 key 原样显示，预览按 key 只请求一次', async () => {
@@ -134,11 +137,11 @@ describe('模板选择器', () => {
     const current = await mount()
     expect(container.textContent).toContain('未排除模板')
     await open(1)
-    await click(textButton('全选'))
+    await click(iconButton('全选'))
     expect(current()[excluded]).toEqual(['hello', 'hug'])
     await click(option('你好'))
     expect(current()[excluded]).toEqual(['hug'])
-    await click(textButton('清空'))
+    await click(iconButton('清空'))
     expect(current()[excluded]).toEqual([])
     expect(current()[key]).toBeUndefined()
   })

@@ -1,18 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { routeIdOf } from '@chatluna/satori'
 import { host } from './helpers/host'
 
 const cleanup: (() => Promise<void>)[] = []
 afterEach(async () => { for (const close of cleanup.splice(0)) await close() })
 
-function rule(id: string, guild: string | undefined, values: Record<string, unknown>) {
+function rule(id: string, guild: string | undefined, values: Record<string, unknown>, field = 'guild') {
   return {
     id, enabled: true, revision: 1, createdAt: 0, updatedAt: 0,
-    filter: guild === undefined ? { kind: 'true' } : { kind: 'scope', field: 'guild', values: [guild] },
+    filter: guild === undefined ? { kind: 'true' } : { kind: 'scope', field, values: [guild] },
     values: { 'meme-generator': values }
   }
 }
-async function setup(config: Parameters<typeof host>[0], rules: unknown[], schemas = true) {
-  const value = await host(config, { rules, schemas })
+async function setup(config: Parameters<typeof host>[0], rules: unknown[]) {
+  const value = await host(config, { rules })
   cleanup.push(value.close)
   return value
 }
@@ -20,8 +21,9 @@ async function setup(config: Parameters<typeof host>[0], rules: unknown[], schem
 describe('对话设置按会话覆盖', () => {
   it('注册到插件标签页，旧插件配置作为未设置时的默认值', async () => {
     const app = await setup({ enableQuotedTextTrigger: true, excludedMemeKeys: ['world'] }, [])
-    const decl = app.ctx.schemas.namespace('meme-generator')
-    expect(decl).toMatchObject({ tab: 'rules.plugins', applies: 'live', plugin: 'chatluna-plugin-meme-generator' })
+    const decl = app.ctx.routing.namespace('meme-generator')
+    expect(decl).toMatchObject({ tab: 'rules.plugins', applies: 'live' })
+    expect(decl?.schema.meta.label).toBe('表情包生成')
     const defaults = decl?.schema.parse({})
     expect(defaults).toMatchObject({ enableQuotedTextTrigger: true, excludedMemeKeys: ['world'], enableMemeCommandTrigger: true })
     expect(defaults).not.toHaveProperty('baseUrl')
@@ -32,14 +34,7 @@ describe('对话设置按会话覆盖', () => {
       }
     }
     await app.fiber.dispose()
-    expect(app.ctx.schemas.namespace('meme-generator')).toBeUndefined()
-  })
-
-  it('命名空间未注册时退回插件配置，不抛错', async () => {
-    const app = await setup({ excludedMemeKeys: ['world'], enableDirectAliasWithoutPrefix: true }, [], false)
-    await vi.waitFor(() => expect(app.ctx.$processor._matchers.size).toBeGreaterThan(0))
-    expect(await app.execute('meme world')).toContain('已被排除')
-    expect(await app.execute('meme hello')).toContain('<img')
+    expect(app.ctx.routing.namespace('meme-generator')).toBeUndefined()
   })
 
   it('群规则覆盖全局规则，未匹配的群沿用全局值', async () => {
@@ -90,6 +85,23 @@ describe('对话设置按会话覆盖', () => {
     expect(prompt('tpl')).not.toContain('world')
     await vi.waitFor(() => expect(prompt('group')).toContain('- world (世界)'))
     expect(prompt('none')).toBe('')
+  })
+
+  it('提示环境按会话推导路由，私聊缺少用户时不匹配路由规则', async () => {
+    const scene = { platform: 'onebot', selfId: 'bot' }
+    const app = await setup({}, [
+      rule('group', routeIdOf({ ...scene, isDirect: false, guildId: 'routed', channelId: 'routed', userId: '' }), { promptMemeKeys: ['hello'] }, 'route'),
+      rule('direct', routeIdOf({ ...scene, isDirect: true, userId: 'alice' }), { promptMemeKeys: ['world'] }, 'route')
+    ])
+    const prompt = (env: Record<string, unknown>) => {
+      const value = app.actions.get('meme')?.prompt
+      if (typeof value !== 'function') throw new Error('meme 动作没有动态提示')
+      return value({ now: 0, ...scene, ...env })
+    }
+    await vi.waitFor(() => expect(prompt({ isDirect: false, guildId: 'routed', channelId: 'routed' })).toContain('- hello (你好)'))
+    expect(prompt({ isDirect: false, guildId: 'other', channelId: 'other' })).toBe('')
+    await vi.waitFor(() => expect(prompt({ isDirect: true, userId: 'alice' })).toContain('- world (世界)'))
+    expect(prompt({ isDirect: true })).toBe('')
   })
 
   it('错误静默与类别排除按群读取', async () => {
