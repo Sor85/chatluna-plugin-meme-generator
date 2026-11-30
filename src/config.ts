@@ -417,10 +417,11 @@ const pluginRouteGroups = (routeSchema(pickRouteSettings(defaultConfig)).list ??
     .description(group.meta.description as string);
   return Schema.union([
     group.meta.collapse ? shown.collapse() : shown,
+    // Only the fields hide: the form drops hidden union branches before matching, which would show every branch.
     Schema.object({
       enableConversationSettings: Schema.const(true).required(),
       ...Object.fromEntries(fields.map(([key, field]) => [key, field.hidden()])),
-    }).hidden(),
+    }),
   ]);
 });
 const legacyGroupSchema = Schema.object({

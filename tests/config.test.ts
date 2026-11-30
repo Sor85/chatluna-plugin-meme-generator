@@ -10,7 +10,7 @@ function visibleGroups(enableConversationSettings: boolean): Schema[] {
   return (Config.list ?? []).flatMap((group) => {
     if (group.type !== 'union') return group.meta.hidden ? [] : [group]
     const branch = (group.list ?? []).find((item) => item.dict?.enableConversationSettings.value === enableConversationSettings)
-    return branch && !branch.meta.hidden ? [branch] : []
+    return branch && fieldsOf(branch).some(([, field]) => !field.meta.hidden) ? [branch] : []
   })
 }
 function fieldsOf(group: Schema): [string, Schema][] {
