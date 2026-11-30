@@ -13,7 +13,7 @@ function rule(id: string, guild: string | undefined, values: Record<string, unkn
   }
 }
 async function setup(config: Parameters<typeof host>[0], rules: unknown[]) {
-  const value = await host(config, { rules })
+  const value = await host({ enableConversationSettings: true, ...config }, { rules })
   cleanup.push(value.close)
   return value
 }
@@ -35,6 +35,16 @@ describe('对话设置按会话覆盖', () => {
     }
     await app.fiber.dispose()
     expect(app.ctx.routing.namespace('meme-generator')).toBeUndefined()
+  })
+
+  it('按会话设置关闭时不注册命名空间，所有会话使用插件设置', async () => {
+    const app = await setup({ enableConversationSettings: false, excludedMemeKeys: ['world'], groupExcludedMemeKeys: [{ groupId: 'legacy', excludedMemeKeys: ['hello'] }] }, [
+      rule('open', 'open', { excludedMemeKeys: [] })
+    ])
+    expect(app.ctx.routing.namespace('meme-generator')).toBeUndefined()
+    expect(await app.execute('meme world', 'open')).toContain('已被排除')
+    expect(await app.execute('meme hello', 'legacy')).toContain('已被排除')
+    expect(await app.execute('meme hello', 'open')).toContain('<img')
   })
 
   it('群规则覆盖全局规则，未匹配的群沿用全局值', async () => {

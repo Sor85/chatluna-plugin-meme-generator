@@ -20,8 +20,8 @@ export interface PromptScene {
 }
 
 /**
- * Per-conversation settings: the routing rules' `meme-generator` namespace over the plugin config.
- * Values saved before the move live on in the plugin config as hidden fields and act as the namespace defaults.
+ * Per-conversation settings: with 按会话设置 on, the routing rules' `meme-generator` namespace over the plugin config,
+ * whose conversation fields act as the namespace defaults; with it off, the plugin config alone for every conversation.
  */
 export class MemeSettings {
   readonly schema: Schema<RouteSettings>
@@ -47,10 +47,10 @@ export class MemeSettings {
 
   /** The settings in effect for a platform message; without one, those of the rules that match everywhere. */
   of(session: Session | undefined): Config {
-    if (!session) return this.resolve(this.ctx.get('routing')?.resolve({ platform: '', selfId: '', isDirect: false }), '')
+    if (!session) return this.resolve(this.routing()?.resolve({ platform: '', selfId: '', isDirect: false }), '')
     let settings = this.sessions.get(session)
     if (!settings) {
-      const routing = this.ctx.get('routing')
+      const routing = this.routing()
       settings = this.resolve(routing?.resolve(routing.matchInput(session)), resolveSessionGroupId(session))
       this.sessions.set(session, settings)
     }
@@ -69,7 +69,12 @@ export class MemeSettings {
         ? routeIdOf({ ...identity, userId: scene.userId ?? '' })
         : undefined
     const input = assignDefined(identity, { userId: scene.userId, routeId })
-    return this.resolve(this.ctx.get('routing')?.resolve(input), scene.isDirect ? '' : normalizeGroupId(scene.guildId))
+    return this.resolve(this.routing()?.resolve(input), scene.isDirect ? '' : normalizeGroupId(scene.guildId))
+  }
+
+  /** Rules only apply while 按会话设置 is on; values saved meanwhile stay in the rules for when it is turned back on. */
+  private routing() {
+    return this.config.enableConversationSettings ? this.ctx.get('routing') : undefined
   }
 
   private resolve(resolution: Resolution | undefined, groupId: string): Config {

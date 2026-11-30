@@ -2,34 +2,57 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import type { Schema } from '@chatluna/schema'
 import { Config, ROUTE_KEYS, defaultConfig, pickRouteSettings, routeSchema } from '../src/config'
 
+/** The plugin settings groups shown for a 按会话设置 value: each conversation group is a union picked by that switch. */
+function visibleGroups(enableConversationSettings: boolean): Schema[] {
+  return (Config.list ?? []).flatMap((group) => {
+    if (group.type !== 'union') return group.meta.hidden ? [] : [group]
+    const branch = (group.list ?? []).find((item) => item.dict?.enableConversationSettings.value === enableConversationSettings)
+    return branch && !branch.meta.hidden ? [branch] : []
+  })
+}
+function fieldsOf(group: Schema): [string, Schema][] {
+  return Object.entries(group.dict ?? {}).filter(([, field]) => field.type !== 'const')
+}
+
 describe('配置与项目说明', () => {
-  it('插件配置只显示进程级分组，会话级字段只在对话设置出现', () => {
-    const visible = (Config.list ?? []).filter((group) => !group.meta.hidden)
-    expect(visible.map((group) => [group.meta.description, group.meta.collapse === true])).toEqual([
-      ['基础设置', false], ['动作排队与缓存设置', true], ['运行设置', true], ['开发者模式', true]
+  it('按会话设置默认关闭，会话级分组随开关在插件设置中显示或隐藏', () => {
+    expect(defaultConfig.enableConversationSettings).toBe(false)
+    const off = visibleGroups(false)
+    expect(off.map((group) => [group.meta.description, group.meta.collapse === true])).toEqual([
+      ['基础设置', false], ['触发方式', false], ['模板筛选', false], ['模型调用', false], ['列表输出', true],
+      ['文案与头像补全', true], ['随机触发', true], ['错误回复', true], ['动作排队与缓存设置', true], ['运行设置', true], ['开发者模式', true]
     ])
-    const global = visible.flatMap((group) => Object.keys(group.dict ?? {}))
+    expect(visibleGroups(true).map((group) => group.meta.description)).toEqual(['基础设置', '动作排队与缓存设置', '运行设置', '开发者模式'])
+    // One heading per group: the host draws a heading for every titled or collapse-declared node, and a collapse header whenever `collapse` is set.
+    for (const group of off) {
+      expect(group.type).toBe('object')
+      expect(group.meta.collapse === undefined || group.meta.collapse === true).toBe(true)
+      for (const [, field] of fieldsOf(group)) expect(field.meta.description === undefined || field.type !== 'object' || field.meta.collapse === undefined).toBe(true)
+    }
+    const global = visibleGroups(true).flatMap(fieldsOf).map(([key]) => key)
     const route = (routeSchema(pickRouteSettings(defaultConfig)).list ?? []).flatMap((group) => Object.keys(group.dict ?? {}))
-    expect(new Set(global).size).toBe(global.length)
     expect(new Set(route).size).toBe(route.length)
     expect(route.sort()).toEqual([...ROUTE_KEYS].sort())
     expect(global.filter((key) => route.includes(key))).toEqual([])
+    expect(off.flatMap(fieldsOf).map(([key]) => key).sort()).toEqual([...global, ...route].sort())
     expect([...global, ...route, 'groupExcludedMemeKeys'].sort()).toEqual(Object.keys(defaultConfig).sort())
   })
-  it('旧取值以隐藏字段保留，并作为会话级默认值', () => {
+  it('切换开关保留会话级取值，开启后作为对话设置的默认值', () => {
+    const fields = { enableQuotedTextTrigger: true, excludedMemeKeys: ['hello'], groupExcludedMemeKeys: [{ groupId: '1', excludedMemeKeys: ['x'] }] }
+    for (const enableConversationSettings of [false, true]) {
+      const saved = Config({ ...fields, enableConversationSettings })
+      expect(saved).toMatchObject(fields)
+      const route = routeSchema(pickRouteSettings(saved))
+      expect(route({})).toMatchObject({ enableQuotedTextTrigger: true, excludedMemeKeys: ['hello'] })
+      expect(route({ enableQuotedTextTrigger: false }).enableQuotedTextTrigger).toBe(false)
+      expect(route({})).not.toHaveProperty('groupExcludedMemeKeys')
+      expect(() => Config({ enableConversationSettings, randomDedupeWindowHours: 721 })).toThrow()
+    }
     const hidden = (Config.list ?? []).filter((group) => group.meta.hidden)
-    expect(hidden).toHaveLength(2)
-    const legacy = hidden.flatMap((group) => [group, ...(group.list ?? [])]).flatMap((group) => Object.values(group.dict ?? {}))
-    expect(legacy).toHaveLength(ROUTE_KEYS.length + 1)
-    for (const field of legacy) expect(field.meta.hidden).toBe(true)
-    const saved = Config({ enableQuotedTextTrigger: true, excludedMemeKeys: ['hello'], groupExcludedMemeKeys: [{ groupId: '1', excludedMemeKeys: ['x'] }] })
-    expect(saved.groupExcludedMemeKeys).toEqual([{ groupId: '1', excludedMemeKeys: ['x'] }])
-    const route = routeSchema(pickRouteSettings(saved))
-    expect(route({})).toMatchObject({ enableQuotedTextTrigger: true, excludedMemeKeys: ['hello'] })
-    expect(route({ enableQuotedTextTrigger: false }).enableQuotedTextTrigger).toBe(false)
-    expect(route({})).not.toHaveProperty('groupExcludedMemeKeys')
+    expect(hidden.flatMap((group) => Object.values(group.dict ?? {})).every((field) => field.meta.hidden)).toBe(true)
   })
   it('默认配置一致，所有可见字段有中文标签和陈述式说明', () => {
     expect(Config({})).toEqual(defaultConfig)
@@ -37,9 +60,8 @@ describe('配置与项目说明', () => {
     expect((route.list ?? []).map((group) => [group.meta.description, group.meta.collapse === true])).toEqual([
       ['触发方式', false], ['模板筛选', false], ['模型调用', false], ['列表输出', true], ['文案与头像补全', true], ['随机触发', true], ['错误回复', true]
     ])
-    const visible = [...(Config.list ?? []).filter((group) => !group.meta.hidden), ...(route.list ?? [])]
-    for (const group of visible) {
-      for (const field of Object.values(group.dict ?? {})) {
+    for (const group of visibleGroups(false)) {
+      for (const [, field] of fieldsOf(group)) {
         expect(field.meta.label).toBeTruthy()
         expect(typeof field.meta.description).toBe('string')
         expect(field.meta.description).not.toContain('是否')
@@ -50,8 +72,7 @@ describe('配置与项目说明', () => {
     expect(defaultConfig.randomMemeBucketWeightRules).toHaveLength(5)
   })
   it('权重数组与模板 key 数组使用插件专属角色', () => {
-    const fields = Object.fromEntries([...(Config.list ?? []), ...(routeSchema(pickRouteSettings(defaultConfig)).list ?? [])]
-      .flatMap((group) => Object.entries(group.dict ?? {})))
+    const fields = Object.fromEntries(visibleGroups(false).flatMap(fieldsOf))
     expect(fields.randomMemeBucketWeightRules.meta.role).toBe('meme-generator:weights')
     expect(fields.emptyTextAutoFillRules.meta.role).toBe('meme-generator:weights')
     expect(fields.excludedMemeKeys.meta.role).toBe('meme-generator:excluded-templates')
@@ -69,7 +90,7 @@ describe('配置与项目说明', () => {
     expect(Config({ allowKeyWithoutPrefixTrigger: false }).allowKeyWithoutPrefixTrigger).toBe(false)
   })
   it('不提供旧版工具回复兼容项或动作参考提示词', () => {
-    const fields = Object.fromEntries((Config.list ?? []).flatMap((group) => Object.entries(group.dict ?? {})))
+    const fields = Object.fromEntries(visibleGroups(false).flatMap(fieldsOf))
     for (const name of ['injectMemeXmlToolAsReplyTool', 'memeXmlReferencePrompt', 'enableMemeXmlTool']) {
       expect(fields).not.toHaveProperty(name)
       expect(defaultConfig).not.toHaveProperty(name)
@@ -78,7 +99,7 @@ describe('配置与项目说明', () => {
     expect(fields.baseUrl).toBeDefined()
   })
   it('仅保留关键词检索缓存配置，不提供嵌入模型或阈值选项', () => {
-    const fields = Object.fromEntries((Config.list ?? []).flatMap((group) => Object.entries(group.dict ?? {})))
+    const fields = Object.fromEntries(visibleGroups(false).flatMap(fieldsOf))
     for (const name of ['memeSearchEmbeddingModel', 'memeSearchSemanticThreshold']) {
       expect(fields).not.toHaveProperty(name)
       expect(defaultConfig).not.toHaveProperty(name)

@@ -19,8 +19,8 @@ export function apply(ctx: Context, config: Config) {
   const lifetime = new AbortController()
   ctx.effect(() => () => lifetime.abort())
   const settings = new MemeSettings(ctx, resolved)
-  // Conversation-level fields show under 对话设置 → 插件 while the settings registry is loaded.
-  ctx.inject(['routing'], (ctx) => settings.register(ctx))
+  // With 按会话设置 on, conversation-level fields move to 对话设置 → 插件; otherwise the plugin config holds them.
+  if (resolved.enableConversationSettings) ctx.inject(['routing'], (ctx) => settings.register(ctx))
   const client = new MemeBackendClient(resolved, httpFetch(ctx.http), lifetime.signal)
   const runtime = registerCommands(ctx, settings, client)
   // One metadata snapshot serves both the meme_search tool and the settings page's template picker.

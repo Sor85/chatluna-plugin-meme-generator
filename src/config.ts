@@ -37,6 +37,7 @@ export interface GroupExcludedMemeKeyRule {
 export type MemeListImageMode = "single" | "multiple";
 
 export interface Config {
+  enableConversationSettings: boolean;
   baseUrl: string;
   timeoutMs: number;
   emptyTextAutoFillRules: EmptyTextAutoFillRule[];
@@ -80,6 +81,7 @@ export interface Config {
 }
 
 export const defaultConfig: Config = {
+  enableConversationSettings: false,
   baseUrl: "",
   timeoutMs: 5000,
   emptyTextAutoFillRules: [
@@ -169,6 +171,9 @@ const basicSchema = Schema.object({
     .max(60000)
     .default(defaultConfig.timeoutMs)
     .description("请求超时时间（毫秒）"),
+  enableConversationSettings: Schema.boolean()
+    .default(defaultConfig.enableConversationSettings)
+    .description("开启后，触发、模板筛选、补全、随机等会话级设置移至「对话设置 → 插件 → 表情包生成」，会话规则优先，此处的取值作为未设置时的默认值；关闭时所有会话使用此处的设置"),
 }).description("基础设置");
 
 const queueSchema = Schema.object({
@@ -363,7 +368,7 @@ function routeGroups(d: RouteSettings) {
 }
 
 const labels: Record<string, string> = {
-  baseUrl: "后端地址", timeoutMs: "请求超时", emptyTextAutoFillRules: "文案来源与权重",
+  baseUrl: "后端地址", timeoutMs: "请求超时", enableConversationSettings: "按会话设置", emptyTextAutoFillRules: "文案来源与权重",
   autoUseAvatarWhenMinImagesOneAndNoImage: "单图模板补头像", autoFillOneMissingImageWithAvatar: "补齐一张图片",
   autoFillSenderAndBotAvatarsWhenMinImagesTwoAndNoImage: "双头像补全", autoUseGroupNicknameWhenNoDefaultText: "群昵称回退",
   enableQuotedImageTrigger: "使用引用图片", enableQuotedTextTrigger: "使用引用文字",
@@ -401,16 +406,23 @@ export function routeSchema(defaults: RouteSettings): Schema<RouteSettings> {
 }
 
 /**
- * 迁到对话设置前保存的取值：界面不再显示，只作为对话设置未设置时的默认值。
+ * 会话级字段在插件配置中的位置：关闭「按会话设置」时作为全局取值显示在插件设置；
+ * 开启后隐藏，只作为对话设置未设置时的默认值。两个分支共用同一批字段，切换开关不丢失取值。
  * 旧的分群排除没有对应的会话级字段，在规则未设置「排除模板」时并入对应群。
  */
-const legacyRouteSchema = routeSchema(pickRouteSettings(defaultConfig));
-const legacyGroups = legacyRouteSchema.list ?? [];
-for (const [index, group] of legacyGroups.entries()) {
-  const fields = group.dict;
-  for (const [key, field] of Object.entries(fields ?? {})) if (fields) fields[key] = field.hidden();
-  legacyGroups[index] = group.hidden();
-}
+const pluginRouteGroups = (routeSchema(pickRouteSettings(defaultConfig)).list ?? []).map((group): Schema => {
+  const fields = Object.entries(group.dict ?? {});
+  // The switch tag joins the group's own object, so the group keeps a single heading and its collapse state.
+  const shown = Schema.object({ enableConversationSettings: Schema.const(false), ...Object.fromEntries(fields) })
+    .description(group.meta.description as string);
+  return Schema.union([
+    group.meta.collapse ? shown.collapse() : shown,
+    Schema.object({
+      enableConversationSettings: Schema.const(true).required(),
+      ...Object.fromEntries(fields.map(([key, field]) => [key, field.hidden()])),
+    }).hidden(),
+  ]);
+});
 const legacyGroupSchema = Schema.object({
   groupExcludedMemeKeys: Schema.array(
     Schema.object({
@@ -425,4 +437,4 @@ const legacyGroupSchema = Schema.object({
 const groups = [basicSchema, queueSchema, runtimeSchema, developerSchema];
 for (const group of groups) labelFields(group);
 
-export const Config: Schema<Config> = Schema.intersect([...groups, legacyRouteSchema.hidden(), legacyGroupSchema]);
+export const Config: Schema<Config> = Schema.intersect([basicSchema, ...pluginRouteGroups, queueSchema, runtimeSchema, developerSchema, legacyGroupSchema]);
