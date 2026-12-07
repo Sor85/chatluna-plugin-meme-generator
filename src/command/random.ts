@@ -64,12 +64,16 @@ export function pickRandomBucketByWeight<
   if (candidates.length === 0) return undefined;
 
   const grouped = groupCandidatesByBucket(candidates);
+  // 权重作用于每个模板：桶被选中的概率与桶内候选数成正比，小桶中的模板不会被放大。
   const weightedBuckets = rules
-    .map((rule) => ({
-      category: rule.category,
-      weight: getBucketRuleWeight(rule),
-      candidates: grouped.get(rule.category) ?? [],
-    }))
+    .map((rule) => {
+      const bucketCandidates = grouped.get(rule.category) ?? [];
+      return {
+        category: rule.category,
+        weight: getBucketRuleWeight(rule) * bucketCandidates.length,
+        candidates: bucketCandidates,
+      };
+    })
     .filter((item) => item.weight > 0 && item.candidates.length > 0);
 
   if (weightedBuckets.length === 0) return undefined;

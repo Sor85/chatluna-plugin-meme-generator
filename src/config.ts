@@ -357,7 +357,7 @@ function routeGroups(d: RouteSettings) {
       )
         .role("meme-generator:weights")
         .default(d.randomMemeBucketWeightRules)
-        .description("`meme.random`随机时的权重配置"),
+        .description("`meme.random`随机时的类别权重，作用于该类别的每个模板：同权重时所有模板等概率，与各类别的模板数量无关"),
     }).description("随机触发").collapse(),
     Schema.object({
       disableErrorReplyToPlatform: Schema.boolean()

@@ -170,23 +170,51 @@ describe("pickRandomBucketByWeight", () => {
     expect(result?.candidates.map((item) => item.key)).toEqual(["single"]);
   });
 
-  it("按桶权重选择，而不是按桶内模板数量选择", () => {
-    vi.spyOn(Math, "random").mockReturnValueOnce(0);
+  it("权重作用于每个模板，桶的概率按桶内候选数放大", () => {
+    const candidates = [
+      { key: "text", bucketCategory: "text-only" as const },
+      ...Array.from({ length: 9 }, (_, index) => ({
+        key: `single-${index}`,
+        bucketCategory: "single-image-only" as const,
+      })),
+    ];
+    const rules = makeBucketRules([
+      { category: "text-only", weight: 100 },
+      { category: "single-image-only", weight: 100 },
+    ]);
 
-    const result = pickRandomBucketByWeight(
-      [
-        { key: "text", bucketCategory: "text-only" as const },
-        { key: "single-1", bucketCategory: "single-image-only" as const },
-        { key: "single-2", bucketCategory: "single-image-only" as const },
-      ],
-      makeBucketRules([
-        { category: "text-only", weight: 100 },
-        { category: "single-image-only", weight: 1 },
-      ]),
+    // 同权重时 1 个文字模板与 9 个单图模板等概率：文字桶只占总量的 1/10。
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.09);
+    expect(pickRandomBucketByWeight(candidates, rules)?.bucketCategory).toBe(
+      "text-only",
     );
 
-    expect(result?.bucketCategory).toBe("text-only");
-    expect(result?.candidates.map((item) => item.key)).toEqual(["text"]);
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.11);
+    const result = pickRandomBucketByWeight(candidates, rules);
+    expect(result?.bucketCategory).toBe("single-image-only");
+    expect(result?.candidates).toHaveLength(9);
+  });
+
+  it("单个模板的概率只由类别权重决定，与桶大小无关", () => {
+    const candidates = [
+      { key: "other", bucketCategory: "other" as const },
+      ...Array.from({ length: 4 }, (_, index) => ({
+        key: `two-${index}`,
+        bucketCategory: "two-image-only" as const,
+      })),
+    ];
+    const rules = makeBucketRules([{}, {}, {}, {}, { weight: 200 }]);
+
+    // 总权重 4×100 + 1×200 = 600，other 占最后 1/3。
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.66);
+    expect(pickRandomBucketByWeight(candidates, rules)?.bucketCategory).toBe(
+      "two-image-only",
+    );
+
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.67);
+    expect(pickRandomBucketByWeight(candidates, rules)?.bucketCategory).toBe(
+      "other",
+    );
   });
 
   it("会忽略禁用或零权重的非空桶", () => {
