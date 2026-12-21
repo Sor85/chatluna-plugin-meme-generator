@@ -81,7 +81,7 @@ if (command === 'git') {
     const staging = fs.mkdtempSync(path.join(path.dirname(out), 'pack-'))
     const destination = path.join(staging, 'package')
     fs.mkdirSync(destination)
-    for (const entry of ['lib', 'dist', 'README.md', 'LICENSE']) {
+    for (const entry of ['lib', 'dist', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
       fs.cpSync(path.join(process.cwd(), entry), path.join(destination, entry), { recursive: true })
     }
     const manifest = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8'))
@@ -105,7 +105,7 @@ function setup(options: Options = {}) {
   const manifest = { name: 'chatluna-plugin-meme-generator', version: options.version ?? '0.0.1', type: 'module', devDependencies: { '@chatluna/chat': 'workspace:*' } }
   for (const folder of [source, target]) fs.writeFileSync(path.join(folder, 'package.json'), JSON.stringify(manifest))
   fs.writeFileSync(path.join(host, 'package.json'), '{}')
-  for (const entry of ['README.md', 'LICENSE', 'data/keep.txt', 'node_modules/keep.txt', 'lib/stale.d.ts', 'dist/stale.js', 'tsconfig.tsbuildinfo']) {
+  for (const entry of ['README.md', 'CHANGELOG.md', 'LICENSE', 'data/keep.txt', 'node_modules/keep.txt', 'lib/stale.d.ts', 'dist/stale.js', 'tsconfig.tsbuildinfo']) {
     fs.mkdirSync(path.dirname(path.join(target, entry)), { recursive: true })
     fs.writeFileSync(path.join(target, entry), entry)
   }

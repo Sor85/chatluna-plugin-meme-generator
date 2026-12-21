@@ -92,7 +92,7 @@ async function main() {
   const packageDir = path.join(workdir, 'package')
   const packed = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf8'))
   if (packed.name !== name || packed.version !== version) throw new Error('打包的包名或版本与源码不一致')
-  for (const entry of ['lib/index.js', 'lib/index.d.ts', 'dist/client.js', 'README.md', 'LICENSE']) {
+  for (const entry of ['lib/index.js', 'lib/index.d.ts', 'dist/client.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
     if (!fs.statSync(path.join(packageDir, entry), { throwIfNoEntry: false })?.isFile()) throw new Error(`发布包缺少文件：${entry}`)
   }
   for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
