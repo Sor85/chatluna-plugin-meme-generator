@@ -101,13 +101,13 @@ export function registerMemeAction(ctx: Context, config: Config, runtime: Return
           if (avatar) mentionedAvatars.push(avatar)
         }
         const senderName = await abortable(resolveSenderDisplayName(session), signal)
-        const groupNicknameText = settings.autoUseGroupNicknameWhenNoDefaultText
-          ? (mentions[0] ? await abortable(resolveDisplayNameByUserId(session, mentions[0]), signal) : undefined) || senderName : undefined
+        const subjectName = (mentions[0] ? await abortable(resolveDisplayNameByUserId(session, mentions[0]), signal) : undefined) || senderName
+        const groupNicknameText = settings.autoUseGroupNicknameWhenNoDefaultText ? subjectName : undefined
         const input = applyAutoFillPolicy({
           texts, images: inputs, params: info.params_type, config: settings,
           senderAvatarImage: await abortable(getSenderAvatarImage(ctx, session, config.timeoutMs), signal),
           mentionedAvatarImages: mentionedAvatars,
-          botAvatarImage: await abortable(getBotAvatarImage(ctx, session, config.timeoutMs), signal), senderName, groupNicknameText
+          botAvatarImage: await abortable(getBotAvatarImage(ctx, session, config.timeoutMs), signal), senderName, groupNicknameText, subjectName
         })
         const result = await runtime.client.generate(key, input.images, input.texts, {}, signal)
         signal.throwIfAborted()

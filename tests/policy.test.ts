@@ -922,4 +922,87 @@ describe("applyAutoFillPolicy", () => {
 
     expect(result.images).toHaveLength(0);
   });
+
+  describe("默认文案占位符", () => {
+    const togetherParams = makeParams({
+      min_images: 1,
+      max_images: 1,
+      min_texts: 0,
+      max_texts: 1,
+      default_texts: ["一起玩{name}吧！"],
+    });
+
+    it("{name} 替换为被@者昵称，没有时用发送者昵称", () => {
+      const senderAvatar = makeImage("sender-avatar");
+      const common = {
+        texts: [],
+        images: [],
+        params: togetherParams,
+        config: baseConfig,
+        senderAvatarImage: senderAvatar,
+        senderName: "宁宁",
+      };
+
+      expect(
+        applyAutoFillPolicy({ ...common, subjectName: "被戳的人" }).texts,
+      ).toEqual(["一起玩被戳的人吧！"]);
+      expect(applyAutoFillPolicy(common).texts).toEqual(["一起玩宁宁吧！"]);
+    });
+
+    it("没有昵称或用户自带图片时 {name} 与后端一致替换为空串", () => {
+      expect(
+        applyAutoFillPolicy({
+          texts: [],
+          images: [],
+          params: togetherParams,
+          config: baseConfig,
+        }).texts,
+      ).toEqual(["一起玩吧！"]);
+      expect(
+        applyAutoFillPolicy({
+          texts: [],
+          images: [makeImage("user-image")],
+          params: togetherParams,
+          config: baseConfig,
+          senderName: "宁宁",
+        }).texts,
+      ).toEqual(["一起玩吧！"]);
+    });
+
+    it("{ta} 在缺少性别信息时替换为「它」", () => {
+      const result = applyAutoFillPolicy({
+        texts: [],
+        images: [],
+        params: makeParams({
+          default_texts: ["你给我的安全感\n远不及{ta}的万分之一"],
+        }),
+        config: baseConfig,
+        senderName: "宁宁",
+      });
+
+      expect(result.texts).toEqual(["你给我的安全感\n远不及它的万分之一"]);
+    });
+
+    it("多段模板昵称替换首段时，其余默认文案的占位符同样替换", () => {
+      const result = applyAutoFillPolicy({
+        texts: [],
+        images: [],
+        params: makeParams({
+          min_texts: 2,
+          max_texts: 2,
+          default_texts: ["首段", "和{name}一起"],
+        }),
+        config: {
+          ...baseConfig,
+          emptyTextAutoFillRules: [
+            { source: "template-default", enabled: false, weight: 100 },
+            { source: "user-nickname", enabled: true, weight: 100 },
+          ],
+        },
+        senderName: "宁宁",
+      });
+
+      expect(result.texts).toEqual(["宁宁", "和宁宁一起"]);
+    });
+  });
 });

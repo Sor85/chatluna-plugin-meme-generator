@@ -129,12 +129,9 @@ export function installRandomRuntime(
         const senderName = await resolveSenderDisplayName(session);
         const groupNicknameEnabled =
           config.autoUseGroupNicknameWhenNoDefaultText;
-        const targetDisplayName = groupNicknameEnabled
-          ? await getMentionedTargetDisplayName(session)
-          : undefined;
-        const groupNicknameText = groupNicknameEnabled
-          ? targetDisplayName || senderName
-          : undefined;
+        const targetDisplayName = await getMentionedTargetDisplayName(session);
+        const subjectName = targetDisplayName || senderName;
+        const groupNicknameText = groupNicknameEnabled ? subjectName : undefined;
 
         const senderAvatarImage = await getSenderAvatarImage(
           ctx,
@@ -177,6 +174,7 @@ export function installRandomRuntime(
               botAvatarImage,
               senderName,
               groupNicknameText,
+              subjectName,
             });
 
             const imageCount = finalInput.images.length;
@@ -252,6 +250,7 @@ export function installRandomRuntime(
               senderName,
               groupNicknameText,
               randomCandidate.selectedTextSource,
+              subjectName,
             );
 
             if (randomDedupeConfig.enabled) {

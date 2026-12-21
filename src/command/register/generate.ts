@@ -48,12 +48,9 @@ export async function handleGenerate(
     const parsedInput = await parseCommandInput(ctx, session, texts, config);
     const senderName = await resolveSenderDisplayName(session);
     const groupNicknameEnabled = config.autoUseGroupNicknameWhenNoDefaultText;
-    const targetDisplayName = groupNicknameEnabled
-      ? await getMentionedTargetDisplayName(session)
-      : undefined;
-    const groupNicknameText = groupNicknameEnabled
-      ? targetDisplayName || senderName
-      : undefined;
+    const targetDisplayName = await getMentionedTargetDisplayName(session);
+    const subjectName = targetDisplayName || senderName;
+    const groupNicknameText = groupNicknameEnabled ? subjectName : undefined;
     const senderAvatarImage = await getSenderAvatarImage(
       ctx,
       session,
@@ -80,6 +77,8 @@ export async function handleGenerate(
       botAvatarImage,
       senderName,
       groupNicknameText,
+      undefined,
+      subjectName,
     );
   } catch (error) {
     const runtimeMessage = mapRuntimeErrorMessage(error);
@@ -105,6 +104,7 @@ export async function handleGenerateWithPreparedInput(
   senderName?: string,
   groupNicknameText?: string,
   preferredTextSource?: "template-default" | "user-nickname",
+  subjectName?: string,
 ): Promise<ReturnType<typeof h.image>> {
   const info = await client.getInfo(key);
   const finalInput = applyAutoFillPolicy({
@@ -117,6 +117,7 @@ export async function handleGenerateWithPreparedInput(
     botAvatarImage,
     senderName,
     groupNicknameText,
+    subjectName,
     preferredTextSource,
   });
 

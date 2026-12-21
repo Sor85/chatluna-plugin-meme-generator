@@ -16,6 +16,11 @@ export interface AutoFillInput {
   botAvatarImage?: GenerateImageInput;
   senderName?: string;
   groupNicknameText?: string;
+  /**
+   * 头像主体（被@者，否则发送者）的昵称，替换默认文案里的 `{name}`；缺省时用 senderName。
+   * 用户自带图片时图中人物未知，与后端一致替换为空串。
+   */
+  subjectName?: string;
   preferredTextSource?: EmptyTextAutoFillRule["source"];
 }
 
@@ -66,13 +71,31 @@ function chooseRuleByWeight(
   return weightedRules[weightedRules.length - 1]?.rule;
 }
 
-function getTemplateDefaultTexts(params: MemeParamsType): string[] {
-  return params.default_texts.filter(Boolean);
+// 后端部分模板的默认文案是待 format 的模板串（together 的 `一起玩{name}吧！`、
+// safe_sense 的 `{ta}`），后端只在未收到文字时才替换；插件把默认文案当文字发送，
+// 必须先按后端规则替换，否则占位符会原样画进图里。
+const DEFAULT_TEXT_PLACEHOLDER = /\{(name|ta)\}/g;
+
+function fillDefaultTextPlaceholders(text: string, subjectName?: string): string {
+  return text.replace(DEFAULT_TEXT_PLACEHOLDER, (_, key: string) =>
+    // 后端无用户信息时 name 取空串、ta 取「它」，这里同样没有性别信息。
+    key === "name" ? (subjectName?.trim() ?? "") : "它",
+  );
+}
+
+function getTemplateDefaultTexts(
+  params: MemeParamsType,
+  subjectName?: string,
+): string[] {
+  return params.default_texts
+    .filter(Boolean)
+    .map((text) => fillDefaultTextPlaceholders(text, subjectName));
 }
 
 function getUserNicknameText(
   params: MemeParamsType,
   senderName?: string,
+  subjectName?: string,
 ): string[] {
   const trimmedName = senderName?.trim();
   if (!trimmedName) return [];
@@ -80,7 +103,10 @@ function getUserNicknameText(
 
   // 多段模板（如奖状）首段多为人名：昵称替换首段，其余沿用默认文案；
   // 默认文案不足以凑满最少段数时视为该来源不可用。
-  const texts = [trimmedName, ...getTemplateDefaultTexts(params).slice(1)];
+  const texts = [
+    trimmedName,
+    ...getTemplateDefaultTexts(params, subjectName).slice(1),
+  ];
   return texts.length >= params.min_texts ? texts : [];
 }
 
@@ -88,12 +114,13 @@ function getSourceTexts(
   source: EmptyTextAutoFillRule["source"],
   params: MemeParamsType,
   senderName?: string,
+  subjectName?: string,
 ): string[] {
   if (source === "template-default") {
-    return getTemplateDefaultTexts(params);
+    return getTemplateDefaultTexts(params, subjectName);
   }
 
-  return getUserNicknameText(params, senderName);
+  return getUserNicknameText(params, senderName, subjectName);
 }
 
 function choosePreferredRule(
@@ -113,6 +140,7 @@ function resolveEmptyTexts(
   senderName?: string,
   groupNicknameText?: string,
   preferredTextSource?: EmptyTextAutoFillRule["source"],
+  subjectName?: string,
 ): {
   texts: string[];
   selectedTextSource?: EmptyTextAutoFillRule["source"] | "group-nickname";
@@ -128,6 +156,7 @@ function resolveEmptyTexts(
       selectedRule.source,
       params,
       senderName,
+      subjectName,
     );
     if (selectedTexts.length > 0) {
       return {
@@ -142,7 +171,12 @@ function resolveEmptyTexts(
   );
 
   for (const rule of fallbackRules) {
-    const fallbackTexts = getSourceTexts(rule.source, params, senderName);
+    const fallbackTexts = getSourceTexts(
+      rule.source,
+      params,
+      senderName,
+      subjectName,
+    );
     if (fallbackTexts.length > 0) {
       return {
         texts: fallbackTexts,
@@ -210,6 +244,7 @@ export function applyAutoFillPolicy(input: AutoFillInput): AutoFillResult {
       input.senderName,
       input.groupNicknameText,
       input.preferredTextSource,
+      input.images.length > 0 ? undefined : input.subjectName ?? input.senderName,
     );
 
     // 已有部分文字时按段位补齐缺额：用户写了首段，就从第二段默认文案接着补，
