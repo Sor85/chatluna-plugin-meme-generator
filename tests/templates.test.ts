@@ -22,7 +22,7 @@ function prompt(app: Awaited<ReturnType<typeof setup>>, env: Partial<PromptEnvir
 function webui(app: Awaited<ReturnType<typeof setup>>) {
   const states = new Map<string, { get(params?: unknown): unknown }>()
   const actions = new Map<string, (input: unknown) => unknown>()
-  app.ctx.provide('chatluna_webui', {
+  app.ctx.provide('chatluna:webui', {
     addEntry: () => () => {},
     state(key: string, options: { get(): unknown }) { states.set(key, options); return () => states.delete(key) },
     action(name: string, _options: unknown, fn: (input: unknown) => unknown) { actions.set(name, fn); return () => actions.delete(name) }

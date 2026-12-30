@@ -1,3 +1,4 @@
+import { loggerOf } from '@chatluna/utils'
 import type { Context } from 'cordis'
 import { Schema } from '@chatluna/schema'
 import type { ToolDefinition } from '@chatluna/tool'
@@ -35,5 +36,5 @@ export function registerTools(ctx: Context, runtime: ReturnType<typeof registerC
     render: { result: (_args, value) => ({ kind: 'generic', title: 'meme_search', content: [{ type: 'text', text: JSON.stringify(value) }] }) }
   }
   ctx.tools.define(tool)
-  ctx.logger.info('Registered read-only meme_search tool')
+  loggerOf(ctx).info('Registered read-only meme_search tool')
 }

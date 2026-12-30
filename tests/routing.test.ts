@@ -21,7 +21,7 @@ async function setup(config: Parameters<typeof host>[0], rules: unknown[]) {
 describe('对话设置按会话覆盖', () => {
   it('注册到插件标签页，旧插件配置作为未设置时的默认值', async () => {
     const app = await setup({ enableQuotedTextTrigger: true, excludedMemeKeys: ['world'] }, [])
-    const decl = app.ctx.routing.namespace('meme-generator')
+    const decl = app.ctx.chatluna.routing.namespace('meme-generator')
     expect(decl).toMatchObject({ tab: 'rules.plugins', applies: 'live' })
     expect(decl?.schema.meta.label).toBe('表情包生成')
     const defaults = decl?.schema.parse({})
@@ -34,14 +34,14 @@ describe('对话设置按会话覆盖', () => {
       }
     }
     await app.fiber.dispose()
-    expect(app.ctx.routing.namespace('meme-generator')).toBeUndefined()
+    expect(app.ctx.chatluna.routing.namespace('meme-generator')).toBeUndefined()
   })
 
   it('按会话设置关闭时不注册命名空间，所有会话使用插件设置', async () => {
     const app = await setup({ enableConversationSettings: false, excludedMemeKeys: ['world'], groupExcludedMemeKeys: [{ groupId: 'legacy', excludedMemeKeys: ['hello'] }] }, [
       rule('open', 'open', { excludedMemeKeys: [] })
     ])
-    expect(app.ctx.routing.namespace('meme-generator')).toBeUndefined()
+    expect(app.ctx.chatluna.routing.namespace('meme-generator')).toBeUndefined()
     expect(await app.execute('meme world', 'open')).toContain('已被排除')
     expect(await app.execute('meme hello', 'legacy')).toContain('已被排除')
     expect(await app.execute('meme hello', 'open')).toContain('<img')

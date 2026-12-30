@@ -3,6 +3,7 @@
  * 负责随机模板筛选与去重逻辑
  */
 
+import type { LoggerSink } from "@chatluna/utils";
 import type { Context } from "cordis";
 import { h, type Session } from "@satorijs/core";
 import type {} from "koishi";
@@ -39,7 +40,7 @@ interface InstallRandomRuntimeOptions {
   config: Config;
   settingsOf: (session: Session) => Config;
   client: MemeBackendClient;
-  logger: Context["logger"];
+  logger: LoggerSink;
   ensureCategoryExcludedMemeKeySet: (current: Config) => Promise<void>;
   filterExcludedMemeKeys: (keys: string[], current: Config) => string[];
   handleErrorReply: (current: Config, scope: string, message: string) => string;

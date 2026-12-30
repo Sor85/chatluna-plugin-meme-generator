@@ -4,6 +4,7 @@
  */
 
 import type { Context } from "cordis";
+import { loggerOf } from "@chatluna/utils";
 import type { Session, Universal } from "@satorijs/core";
 import type {} from "koishi";
 import type { GenerateImageInput } from "../types";
@@ -84,9 +85,7 @@ export async function getSenderAvatarImage(
   try {
     return await downloadImage(ctx, src, timeoutMs, "avatar");
   } catch (error) {
-    ctx
-      .logger
-      .warn("头像下载失败：%s", String(error));
+    loggerOf(ctx).warn("头像下载失败：%s", String(error));
     return undefined;
   }
 }
@@ -225,9 +224,7 @@ export async function resolveAvatarImageByUserId(
   try {
     src = await resolveAvatarSrcByUserId(session, userId, preferredGuildId);
   } catch (error) {
-    ctx
-      .logger
-      .warn("按用户ID获取头像失败：%s", String(error));
+    loggerOf(ctx).warn("按用户ID获取头像失败：%s", String(error));
     return undefined;
   }
 
@@ -236,9 +233,7 @@ export async function resolveAvatarImageByUserId(
   try {
     return await downloadImage(ctx, src, timeoutMs, filenamePrefix);
   } catch (error) {
-    ctx
-      .logger
-      .warn("按用户ID下载头像失败：%s", String(error));
+    loggerOf(ctx).warn("按用户ID下载头像失败：%s", String(error));
     return undefined;
   }
 }
@@ -305,9 +300,7 @@ async function resolveMentionedAvatarImage(
   try {
     src = await resolveAvatarSrcByUserId(session, userId);
   } catch (error) {
-    ctx
-      .logger
-      .warn("%s获取失败：%s", warningLabel, String(error));
+    loggerOf(ctx).warn("%s获取失败：%s", warningLabel, String(error));
     return undefined;
   }
 
@@ -316,9 +309,7 @@ async function resolveMentionedAvatarImage(
   try {
     return await downloadImage(ctx, src, timeoutMs, filenamePrefix);
   } catch (error) {
-    ctx
-      .logger
-      .warn("%s下载失败：%s", warningLabel, String(error));
+    loggerOf(ctx).warn("%s下载失败：%s", warningLabel, String(error));
     return undefined;
   }
 }
@@ -380,9 +371,7 @@ export async function getBotAvatarImage(
   try {
     src = await getBotAvatarSrc(session);
   } catch (error) {
-    ctx
-      .logger
-      .warn("bot 头像获取失败：%s", String(error));
+    loggerOf(ctx).warn("bot 头像获取失败：%s", String(error));
     return undefined;
   }
 
@@ -391,9 +380,7 @@ export async function getBotAvatarImage(
   try {
     return await downloadImage(ctx, src, timeoutMs, "bot-avatar");
   } catch (error) {
-    ctx
-      .logger
-      .warn("bot 头像下载失败：%s", String(error));
+    loggerOf(ctx).warn("bot 头像下载失败：%s", String(error));
     return undefined;
   }
 }

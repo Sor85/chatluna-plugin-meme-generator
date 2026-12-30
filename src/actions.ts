@@ -1,3 +1,4 @@
+import { loggerOf } from '@chatluna/utils'
 import type { Context } from 'cordis'
 import { Schema } from '@chatluna/schema'
 import type { ChatMessage } from '@chatluna/message'
@@ -44,7 +45,7 @@ async function inputImage(ctx: Context, source: string, messages: readonly ChatM
     buffer = Buffer.from(data.data, 'base64')
   } else {
     if (!data.reference.startsWith('storage://')) throw new Error('不支持的图片存储引用')
-    const storage = ctx.get('chatluna_storage')
+    const storage = ctx.get('chatluna:storage')
     if (!storage) throw new Error('图片存储服务不可用')
     const file = await abortable(storage.getTempFile(data.reference.slice('storage://'.length)), signal)
     if (!file) throw new Error('图片引用已过期')
@@ -116,5 +117,5 @@ export function registerMemeAction(ctx: Context, config: Config, runtime: Return
       await abortable(task, cancellation)
     }
   })
-  ctx.logger.info('Registered independent meme action')
+  loggerOf(ctx).info('Registered independent meme action')
 }

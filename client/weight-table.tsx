@@ -7,6 +7,11 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}
 }
 
+/** 宿主对必填选项不给初值；表格新增一行时取第一个选项，避免留下空类别。 */
+function initialValue(field: SchemaRendererProps['schema']): unknown {
+  return inferFallback(field) ?? field.list?.[0]?.value
+}
+
 export function WeightTable(props: SchemaRendererProps) {
   const [revision, setRevision] = useState(0)
   const items: unknown[] = Array.isArray(props.value) ? props.value : []
@@ -32,7 +37,7 @@ export function WeightTable(props: SchemaRendererProps) {
       variant="outline"
       size="sm"
       disabled={items.length >= max}
-      onClick={() => replaceRows([...items, Object.fromEntries(fields.map(([key, field]) => [key, inferFallback(field)]))])}
+      onClick={() => replaceRows([...items, Object.fromEntries(fields.map(([key, field]) => [key, initialValue(field)]))])}
     >
       <PlusIcon />
       添加一项

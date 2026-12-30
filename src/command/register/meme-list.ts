@@ -3,6 +3,7 @@
  * 负责模板信息拉取、分类分段与文本/图片输出
  */
 
+import type { LoggerSink } from "@chatluna/utils";
 import type { Context } from "cordis";
 import { h } from "@satorijs/core";
 import type {} from "koishi";
@@ -299,7 +300,7 @@ async function sendOneBotForwardMessage(
   session: unknown,
   contents: ForwardNodeContent[],
   metadata: Record<string, unknown>,
-  logger: Context["logger"],
+  logger: LoggerSink,
   failureLog: string,
 ): Promise<boolean> {
   const oneBotSession = session as OneBotForwardSession | undefined;
@@ -330,7 +331,7 @@ async function sendOneBotForwardMessage(
 export async function sendMemeListForwardMessage(
   session: unknown,
   sections: MemeListSection[],
-  logger: Context["logger"],
+  logger: LoggerSink,
 ): Promise<boolean> {
   return await sendOneBotForwardMessage(
     session,
@@ -347,7 +348,7 @@ export async function sendMemeListForwardMessage(
 export async function sendMemeListImageForwardMessage(
   session: unknown,
   images: Buffer[],
-  logger: Context["logger"],
+  logger: LoggerSink,
 ): Promise<boolean> {
   return await sendOneBotForwardMessage(
     session,
@@ -364,7 +365,7 @@ export async function sendMemeSearchForwardMessage(
   session: unknown,
   content: string,
   count: number,
-  logger: Context["logger"],
+  logger: LoggerSink,
 ): Promise<boolean> {
   if (!content) return false;
 
@@ -817,7 +818,7 @@ let memeListImageCache: MemeListImageCacheEntry | undefined;
 export async function buildListImages(
   sections: MemeListSection[],
   mode: MemeListImageMode,
-  logger: Context["logger"],
+  logger: LoggerSink,
   takumi: Pick<Takumi, "render" | "measure" | "fontFamily">,
   fetch?: (url: string) => Promise<Uint8Array>,
 ): Promise<Buffer[] | undefined> {

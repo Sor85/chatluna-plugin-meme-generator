@@ -1,5 +1,7 @@
+import { loggerOf } from '@chatluna/utils'
 import { h } from '@satorijs/core'
 import { Context } from 'cordis'
+import { installNamespace } from 'chatluna/namespace'
 import Takumi, { Config as TakumiConfig } from 'chatluna-plugin-takumi'
 import { describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '../src/config'
@@ -33,14 +35,14 @@ describe('列表、分页与转发', () => {
     } finally { await backend.close() }
   })
   it('OneBot 业务失败尝试通用转发，再失败回退普通文本', async () => {
-    const ctx = new Context()
+    const ctx = installNamespace(new Context())
     try {
       const request = vi.fn().mockResolvedValueOnce({ status: 'failed', retcode: 100 }).mockResolvedValueOnce({ status: 'ok', retcode: 0 })
       const session = { platform: 'onebot', guildId: '123', selfId: 'bot', bot: { internal: { _request: request } } }
-      expect(await sendMemeListForwardMessage(session, [{ title: '标题', aliases: ['你好'] }], ctx.logger)).toBe(true)
+      expect(await sendMemeListForwardMessage(session, [{ title: '标题', aliases: ['你好'] }], loggerOf(ctx))).toBe(true)
       expect(request.mock.calls.map((call) => call[0])).toEqual(['send_group_forward_msg', 'send_forward_msg'])
       request.mockResolvedValue({ status: 'failed', retcode: 100 })
-      expect(await sendMemeListForwardMessage(session, [{ title: '标题', aliases: ['你好'] }], ctx.logger)).toBe(false)
+      expect(await sendMemeListForwardMessage(session, [{ title: '标题', aliases: ['你好'] }], loggerOf(ctx))).toBe(false)
     } finally { await ctx.fiber.dispose() }
   })
   it('列表图片由标准 Satori 元素序列化，保留全部图片内容', () => {
@@ -56,11 +58,11 @@ describe('列表、分页与转发', () => {
     { user: { id: 'bot', nick: '标准昵称' }, expected: '标准昵称' },
     { user: { id: 'bot', nickname: '旧昵称', username: '旧用户名' }, expected: 'meme.list' }
   ])('转发发送者只使用标准用户名称：$expected', async ({ user, expected }) => {
-    const ctx = new Context()
+    const ctx = installNamespace(new Context())
     try {
       const request = vi.fn().mockResolvedValue({ status: 'ok', retcode: 0 })
       const session = { platform: 'onebot', guildId: '123', bot: { user, internal: { _request: request } } }
-      expect(await sendMemeListForwardMessage(session, [{ title: '标题', aliases: ['你好'] }], ctx.logger)).toBe(true)
+      expect(await sendMemeListForwardMessage(session, [{ title: '标题', aliases: ['你好'] }], loggerOf(ctx))).toBe(true)
       expect(request).toHaveBeenCalledWith('send_group_forward_msg', expect.objectContaining({
         messages: [
           expect.objectContaining({ data: expect.objectContaining({ name: expected, content: '标题' }) }),
@@ -70,12 +72,12 @@ describe('列表、分页与转发', () => {
     } finally { await ctx.fiber.dispose() }
   })
   it('Takumi 服务实际渲染中韩文字，单图及多图均为 2400 像素宽', async () => {
-    const ctx = new Context()
+    const ctx = installNamespace(new Context())
     try {
       await ctx.plugin(Takumi, TakumiConfig.parse({}))
       const sections = [{ title: '文字与图片', aliases: Array.from({ length: 210 }, (_, index) => `模板${index} 안녕하세요`) }]
-      const single = await buildListImages(sections, 'single', ctx.logger, ctx.takumi)
-      const multiple = await buildListImages(sections, 'multiple', ctx.logger, ctx.takumi)
+      const single = await buildListImages(sections, 'single', loggerOf(ctx), ctx.takumi)
+      const multiple = await buildListImages(sections, 'multiple', loggerOf(ctx), ctx.takumi)
       expect(single).toHaveLength(1)
       expect(multiple?.length).toBeGreaterThan(1)
       for (const image of [...single ?? [], ...multiple ?? []]) {
@@ -86,11 +88,11 @@ describe('列表、分页与转发', () => {
     } finally { await ctx.fiber.dispose() }
   })
   it('emoji 只经传入的下载函数，measure 与 render 共用下载结果', async () => {
-    const ctx = new Context()
+    const ctx = installNamespace(new Context())
     try {
       await ctx.plugin(Takumi, TakumiConfig.parse({}))
       const requested: string[] = []
-      const images = await buildListImages([{ title: '表情', aliases: ['开心 😀'] }], 'multiple', ctx.logger, ctx.takumi, async (url) => {
+      const images = await buildListImages([{ title: '表情', aliases: ['开心 😀'] }], 'multiple', loggerOf(ctx), ctx.takumi, async (url) => {
         requested.push(url)
         throw new Error('offline')
       })

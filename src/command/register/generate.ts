@@ -3,6 +3,7 @@
  * 统一处理输入解析、自动补全与后端生成调用
  */
 
+import { loggerOf } from "@chatluna/utils";
 import type { Context } from "cordis";
 import { h, type Session } from "@satorijs/core";
 import type {} from "koishi";
@@ -44,7 +45,7 @@ export async function handleGenerate(
   texts: string[],
 ): Promise<string | ReturnType<typeof h.image>> {
   try {
-    ctx.logger.info("meme trigger key: %s", key);
+    loggerOf(ctx).info("meme trigger key: %s", key);
     const parsedInput = await parseCommandInput(ctx, session, texts, config);
     const senderName = await resolveSenderDisplayName(session);
     const groupNicknameEnabled = config.autoUseGroupNicknameWhenNoDefaultText;
@@ -83,9 +84,7 @@ export async function handleGenerate(
   } catch (error) {
     const runtimeMessage = mapRuntimeErrorMessage(error);
     if (config.disableErrorReplyToPlatform) {
-      ctx
-        .logger
-        .warn("meme.generate failed: %s", runtimeMessage);
+      loggerOf(ctx).warn("meme.generate failed: %s", runtimeMessage);
       return "";
     }
     return runtimeMessage;

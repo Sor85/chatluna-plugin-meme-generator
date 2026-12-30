@@ -3,6 +3,7 @@
  * 注册 meme 相关命令并完成生成请求调用
  */
 
+import { loggerOf } from "@chatluna/utils";
 import type { Context } from "cordis";
 import { h, type Session } from "@satorijs/core";
 import type {} from "koishi";
@@ -226,7 +227,7 @@ export function registerCommands(ctx: Context, settings: MemeSettings, client: M
   const resolveMemeTriggerPrefix = createMemeTriggerPrefixResolver(client, {
     infoFetchConcurrency: config.infoFetchConcurrency,
   });
-  const logger = ctx.logger;
+  const logger = loggerOf(ctx);
   const memeCommand = ctx.command("meme");
 
   const handleErrorReply = (current: Config, scope: string, message: string): string => {

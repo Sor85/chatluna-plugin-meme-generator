@@ -38,7 +38,7 @@ export class MemeSettings {
 
   /** Shows the namespace under 对话设置 → 插件; the owner's disposal removes it. */
   register(ctx: Context) {
-    ctx.routing.define(ROUTE_NAMESPACE, {
+    ctx.chatluna.routing.define(ROUTE_NAMESPACE, {
       schema: this.schema.label('表情包生成'),
       applies: 'live',
       ui: { tab: 'rules.plugins' }
@@ -74,7 +74,7 @@ export class MemeSettings {
 
   /** Rules only apply while 按会话设置 is on; values saved meanwhile stay in the rules for when it is turned back on. */
   private routing() {
-    return this.config.enableConversationSettings ? this.ctx.get('routing') : undefined
+    return this.config.enableConversationSettings ? this.ctx.get('chatluna:routing') : undefined
   }
 
   private resolve(resolution: Resolution | undefined, groupId: string): Config {

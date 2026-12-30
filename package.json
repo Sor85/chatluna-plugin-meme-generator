@@ -25,10 +25,10 @@
     "@chatluna/satori": ">=2.0.0-alpha.0",
     "@chatluna/schema": ">=2.0.0-alpha.0",
     "@chatluna/transform": ">=2.0.0-alpha.0",
-    "@chatluna/utils": ">=2.0.0-alpha.0",
+    "@chatluna/utils": ">=2.0.0-alpha.3",
     "@satorijs/core": "~4.6.1",
-    "chatluna-plugin-takumi": "~0.0.1",
-    "cordis": "^4.0.0-rc.12"
+    "chatluna-plugin-takumi": "~0.0.2",
+    "cordis": "4.0.0-rc.16"
   },
   "devDependencies": {
     "@chatluna/agent": "workspace:*",
@@ -46,20 +46,23 @@
     "@chatluna/ui-schema-form": "workspace:*",
     "@chatluna/ui-server": "workspace:*",
     "@chatluna/utils": "workspace:*",
-    "@cordisjs/plugin-database": "4.2.0",
-    "@cordisjs/plugin-http": "^1.5.2",
+    "@cordisjs/database": "4.2.0",
+    "@cordisjs/http": "2.0.0-rc.2",
     "@cordisjs/unyaml": "^3.0.0",
+    "@cordisjs/fs": "2.0.0-rc.3",
+    "@cordisjs/fs-node": "1.0.0-rc.1",
     "@satorijs/core": "~4.6.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "chatluna-plugin-takumi": "workspace:*",
-    "cordis": "4.0.0-rc.12",
+    "chatluna": "workspace:*",
+    "cordis": "4.0.0-rc.16",
     "jsdom": "^31.0.0",
     "koishi": "npm:@koishijs/core@4.18.11",
     "lucide-react": "^1.31.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "^3.2.4"
   },
   "cordis": {
@@ -67,6 +70,6 @@
       "zh": "表情包生成、随机去重、头像与文字补全及原生 meme 动作",
       "en": "Meme generation, random selection, avatar/text completion and native meme actions"
     },
-    "service": { "required": ["koishi", "http", "takumi"], "optional": ["tools", "chat", "agents", "chatluna_storage", "chatluna_webui", "routing"] }
+    "service": { "required": ["koishi", "std:http", "takumi"], "optional": ["tools", "chat", "agents", "chatluna:storage", "chatluna:webui", "chatluna:routing"] }
   }
 }

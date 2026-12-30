@@ -3,6 +3,7 @@
  * 负责别名匹配、注册重试与生命周期清理
  */
 
+import type { LoggerSink } from "@chatluna/utils";
 import type { Context } from "cordis";
 import { h, type Session } from "@satorijs/core";
 import type {} from "koishi";
@@ -120,7 +121,7 @@ interface InstallDirectAliasRuntimeOptions {
   config: Config;
   settingsOf: (session?: Session) => Config;
   client: MemeBackendClient;
-  logger: Context["logger"];
+  logger: LoggerSink;
   ensureCategoryExcludedMemeKeySet: (current: Config) => Promise<void>;
   isExcludedMemeKey: (key: string, current: Config) => boolean;
   handleGenerate: (

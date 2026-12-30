@@ -38,7 +38,7 @@ const PARALLEL = 4
 
 /** The settings page's template picker: the catalog comes from the shared search index, previews from the backend. */
 export function registerWebUI(ctx: Context, client: MemeBackendClient, index: MemeSearchIndex, signal: AbortSignal) {
-  const webui = ctx.chatluna_webui
+  const webui = ctx.chatluna.webui
   webui.addEntry({ baseUrl: import.meta.url, source: '../client/index.ts', bundle: '../dist/client.js' })
   webui.state('meme-generator.templates', {
     async get() {

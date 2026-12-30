@@ -1,8 +1,12 @@
+import { loggerOf } from '@chatluna/utils'
 import { Context } from 'cordis'
+import Fs from '@cordisjs/fs'
+import NodeFs from '@cordisjs/fs-node'
+import { installNamespace } from 'chatluna/namespace'
 import { Session, h } from '@satorijs/core'
 import Koishi from 'koishi'
-import Database from '@cordisjs/plugin-database'
-import Http from '@cordisjs/plugin-http'
+import Database from '@cordisjs/database'
+import Http from '@cordisjs/http'
 import Permissions from '@chatluna/permission'
 import Tools from '@chatluna/tool'
 import Takumi, { Config as TakumiConfig } from 'chatluna-plugin-takumi'
@@ -15,7 +19,9 @@ import { backendFixture } from './backend'
 /** `rules` loads the real routing service with those 对话设置 rules. */
 export async function host(overrides: Partial<Config> = {}, options: { rules?: unknown[] } = {}) {
   const backend = await backendFixture()
-  const ctx = new Context()
+  const ctx = installNamespace(new Context())
+  await ctx.plugin(Fs)
+  await ctx.plugin(NodeFs)
   await ctx.plugin(Permissions, {})
   await ctx.plugin(Database)
   await ctx.plugin(Koishi, { prefix: ['', '/'] })
@@ -25,7 +31,7 @@ export async function host(overrides: Partial<Config> = {}, options: { rules?: u
   if (options.rules) await ctx.plugin(Routing, { rules: options.rules })
   const sent: string[] = []
   const bot = {
-    ctx, platform: 'onebot', selfId: 'bot', user: { id: 'bot', name: '机器人' }, logger: ctx.logger,
+    ctx, platform: 'onebot', selfId: 'bot', user: { id: 'bot', name: '机器人' }, logger: loggerOf(ctx),
     async sendMessage(_channel: string, content: unknown) { sent.push(String(content)); return ['sent-id'] },
     async sendPrivateMessage(_user: string, content: unknown) { sent.push(String(content)); return ['sent-id'] },
     async getGuildMember(_guild: string, user: string) { return { nick: `群昵称-${user}`, user: { id: user, name: user } } },
@@ -46,11 +52,12 @@ export async function host(overrides: Partial<Config> = {}, options: { rules?: u
     inbound: (route: string) => route === 'test-route' ? current : undefined,
     action(name: string, input: ActionInput) { actions.set(name, input); return () => actions.delete(name) }
   })
-  const fiber = await ctx.plugin(plugin, Config({
+  const fiber = ctx.plugin(plugin, Config({
     baseUrl: backend.url, renderMemeListAsImage: false, sendMemeListAsForward: false,
     sendMemeSearchAsForward: false, enableDirectAliasWithoutPrefix: false, initLoadRetryTimes: 0,
     disableErrorReplyToPlatform: false, ...overrides
   }))
+  await fiber
   return {
     ctx, backend, bot, sent, actions, session, fiber,
     setCurrent(value: Session) { current = value },
