@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ChatMessage, type ChatFileBlock } from '@chatluna/message'
-import { fileRefTableOf } from '@chatluna/transform'
+import { fileRefTableOf } from '@chatluna/message/attachments'
 import type { ActionContext } from '@chatluna/chat'
 import { host } from './helpers/host'
 import { PNG, meme } from './helpers/backend'
