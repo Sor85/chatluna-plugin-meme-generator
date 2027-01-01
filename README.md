@@ -2,7 +2,7 @@
 
 为 ChatLuna v2 提供表情包生成、模板搜索与预览、随机去重、头像和文案补全，支持命令、别名触发及模型调用。
 
-插件连接独立的 **meme-generator（Python）HTTP 服务**，可按模板 key 和类别限制可用模板；开启「按会话设置」后，可通过 ChatLuna 对话设置为不同群或私聊使用不同配置。列表图片与设置页缩略图由 [Takumi 渲染服务](https://github.com/Sor85/chatluna-plugin-takumi) 生成，需要同时安装并启用 `chatluna-plugin-takumi`，未启用时本插件不会启动。
+插件连接独立的 **meme-generator（Python）HTTP 服务**，可按模板 key 和类别限制可用模板；开启「按会话设置」后，可通过 ChatLuna 对话设置为不同群或私聊使用不同配置。列表图片与设置页缩略图由 [Takumi 渲染服务](https://github.com/sor85-chatluna-plugins/chatluna-plugin-takumi) 生成，需要同时安装并启用 `chatluna-plugin-takumi`，未启用时本插件不会启动。
 
 ## 开始使用
 

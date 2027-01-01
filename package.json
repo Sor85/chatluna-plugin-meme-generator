@@ -2,6 +2,11 @@
   "name": "chatluna-plugin-meme-generator",
   "version": "0.1.8",
   "description": "为 ChatLuna 提供表情包生成、随机模板、头像与文字补全、列表预览、模板筛选和原生 meme 动作",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sor85-chatluna-plugins/chatluna-plugin-meme-generator.git"
+  },
+  "homepage": "https://github.com/sor85-chatluna-plugins/chatluna-plugin-meme-generator#readme",
   "type": "module",
   "license": "MIT",
   "keywords": ["chatluna-plugin", "meme", "meme-generator"],
