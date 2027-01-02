@@ -14,7 +14,6 @@
 - 动作队列覆盖稳定会话键、同会话顺序、跨会话上限、公平轮转、取消及失败释放。HTTP 联调用可手动释放的生成屏障控制先后，不依赖睡眠时长；验证慢群不阻塞其他群、等待期间不创建执行超时。队列期限使用独立的假时钟验证过期不执行、数量上限、过期后的容量回收及已启动任务不受等待计时器影响。
 - 列表图片与模板预览加载真实 `chatluna-plugin-takumi` 服务（`tests/helpers/host.ts` 同样加载），覆盖 emoji 只经传入的下载函数。
 - 目录说明守卫检查根清单路径存在，所有子目录 AGENTS.md 都已登记。
-- 发布脚本测试在独立临时目录复制脚本，以 PATH 中的 Git/Yarn/npm CLI 替身验证流程、失败停止、包检查、版本确认与标签顺序；不得执行真实发布、提交或推送。替身中的 `yarn test` 不启动真实测试，避免发布演练的测试阶段递归调用自身。
 - `templates.test.ts` 用记录型替身提供 `chatluna:webui`（只需 addEntry/state/action），验证注入提示的格式、排除与 WebUI 状态及预览缓存；预览渲染需真实可解码图片，使用夹具的 `validPng()` 与 `setPreview`，原 `PNG` 常量的 CRC 无效，只能用于不解码的场景。`template-field.test.tsx` 覆盖注入与排除两处选择器（均取自会话级 Schema），部分 mock `@chatluna/ui-client/client` 的 `useLive`/`callAction`（保留其余导出，宿主 schema-form 依赖 `flattenLocale` 等），并让 IntersectionObserver 立即可见、补上 jsdom 缺少的 `scrollIntoView`；全选与清空是图标按钮，按 `aria-label` 查找。
 - `routing.test.ts` 通过 `host(config, { rules })` 加载真实 `@chatluna/routing`，`setup` 默认开启「按会话设置」；验证开关关闭时不注册命名空间、规则不生效而旧分群排除仍生效，命名空间注册与卸载、提示环境推导的路由（私聊缺用户时不匹配路由规则）、旧取值作为默认值、群规则覆盖全局、旧分群排除仅在规则未设置时生效、无前缀别名与注入模板按群选择。其余测试不传 `rules`，走无路由服务时只读插件配置的路径。
 - `config-form.test.tsx` 用宿主 SchemaForm 渲染完整插件 `Config`，验证开关关闭时会话级分组各只有一个标题、开启时会话级分组与字段全部不显示；纯 Schema 检查无法发现宿主选分支的行为差异。

@@ -14,12 +14,7 @@ ChatLuna v2 表情包生成插件，迁移自 `koishi-plugin-chatluna-meme-gener
 
 ## 发布
 
-- 发布到 npm 由 GitHub Actions 完成：推送 `v<版本>` 标签触发 `.github/workflows/publish.yml`，流程在 `sor85-chatluna-plugins/plugin-ci`。发版在 `CHANGELOG.md` 写「## 未发布」段落并提交推送后，运行 `node ../plugin-ci/scripts/release.mjs .`。`scripts/publish.mjs` 只用于 `--dry-run` 演练或 Actions 不可用时的应急发布：它发布后也会推送标签，会再触发一次 Actions 并因版本已存在而失败。
-- 在源码根目录运行 `node scripts/publish.mjs`，不使用 `yarn npm publish`；脚本复用现有同步设置，依赖须已在 v2 宿主安装，不自动安装或修改版本。
-- `--dry-run` 完整执行同步、清理、构建、类型检查、测试、打包和 `npm publish --dry-run`；允许源码有未提交改动，跳过正式发布的 Git/npm 前置条件，不上传、不创建或推送标签。`--otp=<验证码>` 传递 npm 两步验证码，日志隐藏验证码；`--help` 查看用法。
-- 正式发布要求工作区干净、HEAD 与 origin 同名分支一致、本地及远端 `v<版本>` 标签不存在、npm 已登录且目标版本未发布；构建后再次检查工作区和 HEAD，防止包内容与标签不一致。
-- 发布前清空副本 `lib`、`dist`、`tsconfig.tsbuildinfo`，用 `yarn pack` 转换 workspace 依赖，检查入口、声明、客户端、README、CHANGELOG 与 LICENSE 后发布解包目录。打包产物保留在系统临时目录并打印路径，不进入源码仓库。
-- 稳定版使用 `latest`，alpha/beta/rc/next 版本使用对应 npm 标签，其他预发布使用 `next`。npm 命令成功后轮询确认版本及 dist-tag，再创建并推送指向原 HEAD 的 Git 标签；不自动提交或推送分支。索引未确认时不打标签，不应直接重复发布。
+- 发布到 npm 由 GitHub Actions 完成：推送 `v<版本>` 标签触发 `.github/workflows/publish.yml`，流程在 `sor85-chatluna-plugins/plugin-ci`。发版在 `CHANGELOG.md` 写「## 未发布」段落并提交推送后，运行 `node ../plugin-ci/scripts/release.mjs .`。只演练不发布时，在 Actions 页面手动运行该工作流。
 
 ## 通用约定
 
